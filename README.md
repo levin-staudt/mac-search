@@ -43,6 +43,8 @@ Mac Search speichert das neue Kürzel erst nach erfolgreicher Registrierung. Die
 
 ## Apps deinstallieren
 
+Öffne **Einstellungen → Berechtigungen → App-Verwaltung öffnen …**. Aktiviere in macOS unter **Datenschutz & Sicherheit → App-Verwaltung** den Eintrag **Mac Search**. Fehlt der Eintrag, füge die installierte App mit **+** aus „Programme“ hinzu. Starte Mac Search neu, wenn macOS dich dazu auffordert. [Mehr zu den macOS-Berechtigungen](https://support.apple.com/de-de/guide/mac-help/mchl211c911f/mac)
+
 1. App suchen und über **Aktionen → App deinstallieren …** die Vorschau öffnen.
 2. Pfade und Größen prüfen. Mit ↑ und ↓ zwischen den Einträgen wechseln und mit der Leertaste Häkchen ändern. Per Rechtsklick lässt sich ein Eintrag im Finder zeigen. Der Filter ändert nur die Anzeige. Ausgeblendete Häkchen bleiben wirksam.
 3. Mit ↩ die Bestätigung öffnen. **In den Papierkorb** oder ⌘⌫ verschiebt nur die Auswahl. Esc bricht ab. Wenn die App noch läuft, beende sie vor dem nächsten Versuch.
@@ -51,7 +53,7 @@ Mac Search prüft erst beim Öffnen dieser Ansicht das App-Paket und typische Or
 
 Einträge mit exakter Bundle-ID der App oder ihrer erkannten Erweiterungen sind vorausgewählt. Ordner, deren Name lediglich zum App-Dateinamen passt, musst du selbst auswählen. **App-Daten können persönliche Inhalte enthalten.** Bei einer zweiten erkannten Installation derselben App wird nur das ausgewählte App-Paket angeboten. Die App lässt sich auch abwählen, um nur bestimmte Daten zu entfernen.
 
-Die Funktion ist auf Drittanbieter-Apps in `/Applications` und `~/Applications` begrenzt. Apple-Apps, symbolische Links, gemeinsam genutzte Gruppencontainer, Schlüsselbund, Systemdienste und Dateien anderer Benutzer bleiben unberührt. Für geschützte oder ungewöhnliche Installationen kann das Deinstallationsprogramm des Herstellers nötig sein. Mac Search fordert keine Administratorrechte an, meldet fehlgeschlagene Verschiebungen und leert den Papierkorb nicht.
+Die Funktion ist auf Drittanbieter-Apps in `/Applications` und `~/Applications` begrenzt. Apple-Apps, symbolische Links, gemeinsam genutzte Gruppencontainer, Schlüsselbund, Systemdienste und Dateien anderer Benutzer bleiben unberührt. Für geschützte oder ungewöhnliche Installationen kann das Deinstallationsprogramm des Herstellers nötig sein. Mac Search übergibt das App-Paket an den Papierkorb von macOS. Dabei kann macOS eine Bestätigung oder ein Administratorpasswort verlangen. Scheitert dieser Schritt, bleiben die ausgewählten App-Daten erhalten. Über **Zurück zur Auswahl** kannst du es erneut versuchen. Der Papierkorb wird nicht geleert.
 
 ## Suche und lokale Daten
 

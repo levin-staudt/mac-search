@@ -76,7 +76,7 @@ final class UninstallReview: ObservableObject {
         }
     }
 
-    func cancel() { scan?.cancel() }
+    func cancel() { scan?.cancel(); measuring = false }
 
     func toggle(_ item: UninstallPlan.Item) {
         guard !item.locked, !confirming, !moving else { return }
@@ -104,7 +104,7 @@ final class UninstallReview: ObservableObject {
         let selected = selection
         Task {
             let outcome = await Task.detached(priority: .userInitiated) {
-                plan.moveToTrash(selection: selected)
+                await plan.moveToTrash(selection: selected)
             }.value
             if outcome.moved.contains(where: { $0.path == app.url.path }) { didRemove(app.url) }
             report = outcome
@@ -163,7 +163,13 @@ struct UninstallView: View {
                 } else if review.plan != nil {
                     files
                 } else if let problem = review.problem {
-                    ContentUnavailableView("Deinstallation nicht möglich", systemImage: "lock", description: Text(problem))
+                    ContentUnavailableView {
+                        Label("Deinstallation nicht möglich", systemImage: "lock")
+                    } description: {
+                        Text(problem)
+                    } actions: {
+                        AppManagementButton()
+                    }
                 } else {
                     ProgressView("Zugehörige Dateien suchen …").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -330,6 +336,14 @@ struct UninstallView: View {
             if report.errors.isEmpty {
                 Text("Du kannst die Einträge im Finder wiederherstellen.").foregroundStyle(.secondary)
             } else {
+                if report.appMoveFailed {
+                    Text("Bei fehlendem Zugriff aktiviere Mac Search unter „Datenschutz & Sicherheit → App-Verwaltung“. Die ausgewählten App-Daten bleiben erhalten.")
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    HStack {
+                        AppManagementButton()
+                        Button("Zurück zur Auswahl") { review.report = nil }
+                    }
+                }
                 ScrollView {
                     Text(report.errors.joined(separator: "\n\n")).textSelection(.enabled).font(.callout)
                 }

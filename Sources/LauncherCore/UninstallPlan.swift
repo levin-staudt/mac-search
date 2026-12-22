@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Darwin
 
 /// A snapshot of exactly the files the user can review. Execution never expands the selection.
@@ -60,6 +60,7 @@ public struct UninstallPlan: Sendable {
     public struct Report: Sendable {
         public fileprivate(set) var moved = [URL]()
         public fileprivate(set) var errors = [String]()
+        public fileprivate(set) var appMoveFailed = false
     }
 
     public let app: Application
@@ -99,7 +100,10 @@ public struct UninstallPlan: Sendable {
             guard seen.insert(url.path.lowercased()).inserted,
                   url.resolvingSymlinksInPath().path == url.path,
                   let file = Identity(url) else { return }
-            let locked = file.immutable || !fm.isDeletableFile(atPath: url.path) || !fm.isReadableFile(atPath: url.path)
+            // A Finder-style recycle can ask for authorization even when the
+            // current process cannot delete the bundle directly.
+            let locked = file.immutable || !fm.isReadableFile(atPath: url.path)
+                || (kind != .application && !fm.isDeletableFile(atPath: url.path))
             items.append(Item(url: url, kind: kind, locked: locked, identity: file))
         }
         add(app.url, .application)
@@ -191,13 +195,20 @@ public struct UninstallPlan: Sendable {
         }
     }
 
-    public func moveToTrash(selection: Set<String>) -> Report {
-        execute(selection: selection) { url in
-            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    public func moveToTrash(selection: Set<String>) async -> Report {
+        await execute(selection: selection) { url in
+            if url.path == app.url.path {
+                let moved = try await NSWorkspace.shared.recycle([url])
+                guard moved.keys.contains(where: { $0.path == url.path }) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+            } else {
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            }
         }
     }
 
-    func execute(selection: Set<String>, move: (URL) throws -> Void) -> Report {
+    func execute(selection: Set<String>, move: (URL) async throws -> Void) async -> Report {
         var report = Report()
         let chosen = items.filter { selection.contains($0.id) }
         guard !chosen.isEmpty, chosen.count == selection.count, !chosen.contains(where: \.locked),
@@ -216,11 +227,14 @@ public struct UninstallPlan: Sendable {
                     if item.kind == .application { break }
                     continue
                 }
-                try move(item.url)
+                try await move(item.url)
                 report.moved.append(item.url)
             } catch {
                 report.errors.append("\(path) – \(error.localizedDescription)")
-                if item.kind == .application { break }
+                if item.kind == .application {
+                    report.appMoveFailed = true
+                    break
+                }
             }
         }
         return report

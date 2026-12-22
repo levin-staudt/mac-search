@@ -32,7 +32,7 @@ private struct Fixture {
     func cleanup() { try? FileManager.default.removeItem(at: base) }
 }
 
-@Test func uninstallMatchesOnlySpecificData() throws {
+@Test func uninstallMatchesOnlySpecificData() async throws {
     let f = Fixture()
     defer { f.cleanup() }
     let app = try f.app()
@@ -49,21 +49,21 @@ private struct Fixture {
     #expect(plan.items.filter { !$0.preselected }.map(\.id) == [support.path])
     #expect(plan.items.first { $0.id == cache.path }?.size() == 4)
     var calls = [String]()
-    let report = plan.execute(selection: [prefs.path, app.url.path]) { calls.append($0.path) }
+    let report = await plan.execute(selection: [prefs.path, app.url.path]) { calls.append($0.path) }
     #expect(calls == [app.url.path, prefs.path])
     #expect(report.errors.isEmpty)
-    #expect(plan.execute(selection: []) { _ in Issue.record("Empty selection") }.moved.isEmpty)
-    #expect(plan.execute(selection: [app.url.path, f.base.path]) { _ in Issue.record("Unknown path") }.moved.isEmpty)
+    #expect(await plan.execute(selection: []) { _ in Issue.record("Empty selection") }.moved.isEmpty)
+    #expect(await plan.execute(selection: [app.url.path, f.base.path]) { _ in Issue.record("Unknown path") }.moved.isEmpty)
 }
 
-@Test func failedAppMovePreservesData() throws {
+@Test func failedAppMovePreservesData() async throws {
     let f = Fixture()
     defer { f.cleanup() }
     let app = try f.app()
     _ = try f.create("Library/Application Scripts/\(f.id)/action")
     let plan = try f.scan(app)
     var calls = [String]()
-    let report = plan.execute(selection: Set(plan.items.map(\.id))) { url in
+    let report = await plan.execute(selection: Set(plan.items.map(\.id))) { url in
         calls.append(url.path)
         throw CocoaError(.fileWriteNoPermission)
     }
@@ -71,9 +71,10 @@ private struct Fixture {
     #expect(calls == [app.url.path])
     #expect(report.errors.count == 1)
     #expect(report.moved.isEmpty)
+    #expect(report.appMoveFailed)
 }
 
-@Test func duplicateInstallationProtectsSharedFiles() throws {
+@Test func duplicateInstallationProtectsSharedFiles() async throws {
     let f = Fixture()
     defer { f.cleanup() }
     let app = try f.app()
@@ -83,11 +84,11 @@ private struct Fixture {
     _ = try f.app("Second")
     let refreshed = try f.scan(app)
     #expect(refreshed.items.map(\.id) == [app.url.path])
-    let report = plan.execute(selection: Set(plan.items.map(\.id))) { _ in Issue.record("Stale plan") }
+    let report = await plan.execute(selection: Set(plan.items.map(\.id))) { _ in Issue.record("Stale plan") }
     #expect(!report.errors.isEmpty)
 }
 
-@Test func symlinksAndReplacementsAreSkipped() throws {
+@Test func symlinksAndReplacementsAreSkipped() async throws {
     let f = Fixture()
     defer { f.cleanup() }
     let app = try f.app()
@@ -101,12 +102,12 @@ private struct Fixture {
     #expect(plan.items.last?.size() == 4)
     try fm.moveItem(at: cache, to: f.base.appending(path: "Old"))
     _ = try f.create("Library/Caches/\(f.id)/different")
-    let report = plan.execute(selection: [cache.path]) { _ in Issue.record("Replaced folder") }
+    let report = await plan.execute(selection: [cache.path]) { _ in Issue.record("Replaced folder") }
     #expect(report.errors.count == 1)
     try fm.moveItem(at: app.url, to: f.base.appending(path: "Original"))
     try fm.createSymbolicLink(at: app.url, withDestinationURL: f.base.appending(path: "Original"))
     #expect(UninstallPlan.scan(app, roots: [f.apps], library: f.library) == nil)
-    #expect(plan.execute(selection: [app.url.path]) { _ in Issue.record("Replaced app") }.moved.isEmpty)
+    #expect(await plan.execute(selection: [app.url.path]) { _ in Issue.record("Replaced app") }.moved.isEmpty)
 }
 
 @Test func systemAppsAndUnsafeIdentifiers() throws {
@@ -133,4 +134,19 @@ private struct Fixture {
     _ = try f.create("Library/Caches/\(f.id).Other/data")
     let plan = try f.scan(app)
     #expect(plan.items.map(\.id) == [app.url.path, cache.path])
+}
+
+
+@Test func authorizationCanBeRequestedForReadOnlyParent() async throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    let fm = FileManager.default
+    try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: f.apps.path)
+    defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: f.apps.path) }
+    let plan = try f.scan(app)
+    #expect(plan.items.first?.preselected == true)
+    let report = await plan.execute(selection: [app.url.path]) { _ in throw CocoaError(.userCancelled) }
+    #expect(report.appMoveFailed)
+    #expect(report.moved.isEmpty)
 }

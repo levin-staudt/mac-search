@@ -280,7 +280,13 @@ final class Launcher: NSObject, NSTextFieldDelegate, NSWindowDelegate, NSTableVi
         if review != nil { closeReview() }
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        panel.level = .floating
+    }
+
     func windowDidResignKey(_ notification: Notification) {
+        // Keep the review accessible without covering system authorization dialogs.
+        if review != nil { panel.level = .normal }
         if panel.isVisible && review == nil { hide() }
     }
 

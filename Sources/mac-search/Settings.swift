@@ -89,9 +89,32 @@ struct SettingsView: View {
                      ? "Drücke dein Kürzel mit ⌘, ⌥ oder ⌃ oder eine Funktionstaste. Esc bricht die Aufnahme ab."
                      : "Mit ↩ öffnest du die ausgewählte App oder kopierst das Rechenergebnis. Mit Esc schließt du die Suche.")
             }
+            Section {
+                LabeledContent {
+                    AppManagementButton()
+                } label: {
+                    Label("Apps deinstallieren", systemImage: "trash")
+                }
+            } header: {
+                Text("Berechtigungen")
+            } footer: {
+                Text("Erlaube Mac Search unter „Datenschutz & Sicherheit → App-Verwaltung“, andere Apps zu löschen. Fehlt der Eintrag, füge Mac Search mit + aus „Programme“ hinzu.")
+            }
             UpdatesSection(services: services)
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 510)
+        .frame(width: 480, height: min(660, (NSScreen.main?.visibleFrame.height ?? 800) - 70))
+    }
+}
+
+struct AppManagementButton: View {
+    var body: some View {
+        Button("App-Verwaltung öffnen …") {
+            let workspace = NSWorkspace.shared
+            let link = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles"
+            if !workspace.open(URL(string: link)!) {
+                workspace.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
+            }
+        }
     }
 }
