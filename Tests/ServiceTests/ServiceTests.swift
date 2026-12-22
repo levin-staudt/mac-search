@@ -37,11 +37,11 @@ func askOnlyOnce(accept: Bool) {
 
 @Test func stableNewerReleaseOnly() throws {
     func release(_ tag: String, draft: Bool = false, prerelease: Bool = false) throws -> UpdateRelease? {
-        let json = #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(prerelease),"html_url":"https://example.org"}"#
+        let json = #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(prerelease),"assets":[{"name":"Mac-Search.zip"},{"name":"Mac-Search.zip.sig"}],"html_url":"https://example.org"}"#
         return try UpdateRelease.newer(in: Data(json.utf8), than: "1.9.0")
     }
     let update = try #require(try release("v1.10.0"))
-    #expect(update.page(repository: "mac-search").absoluteString == "https://github.com/levin-staudt/mac-search/releases/tag/v1.10.0")
+    #expect(update.notes.absoluteString == "https://github.com/levin-staudt/mac-search/releases/tag/v1.10.0")
     #expect(try release("v1.9") == nil)
     #expect(try release("v1.8.9") == nil)
     #expect(throws: Error.self) { try release("v2.0.0", draft: true) }

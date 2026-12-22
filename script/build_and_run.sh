@@ -34,6 +34,7 @@ else
     cp "$(swift build -c "$config" --show-bin-path)/$product" "$binary"
 fi
 cp Resources/Info.plist "$contents/"
+cp Resources/UpdatePublicKey.txt "$contents/Resources/"
 xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$contents/Resources" \
     --app-icon AppIcon --output-partial-info-plist "$PWD/.build/icon-$config.plist" \
     --platform macosx --minimum-deployment-target 14.0 --target-device mac \

@@ -65,7 +65,11 @@ Die Suche berücksichtigt den lokalisierten Namen, den Dateinamen, Anfangsbuchst
 
 Unter **Einstellungen → Updates** kannst du jederzeit **Nach Updates suchen …** wählen. Mac Search prüft standardmäßig alle 24 Stunden die neueste stabile Version auf GitHub. Du kannst diese tägliche Abfrage ausschalten. Weder deine App-Liste noch deine Eingaben werden dabei übertragen.
 
-Ist ein Update verfügbar, siehst du einen Hinweis im Menü der Lupe. In den Einstellungen führt dich ein Link zur neuen Version auf GitHub. Lade das ZIP, beende Mac Search und ersetze die App im Ordner **Programme**.
+Ist ein Update verfügbar, siehst du einen Hinweis im Menü der Lupe. Schließe eine offene Deinstallationsansicht vor dem Neustart.
+
+Ab Version **1.2.0** kannst du neue Versionen unter **Einstellungen → Updates → Installieren und neu starten** direkt übernehmen. Die App lädt das ZIP und die zugehörige Signatur von GitHub, prüft sie vor dem Entpacken und ersetzt die bisherige App. Falls die neue Version nicht startet, versucht der Updater, die vorherige Version wiederherzustellen. Die Einstellungen bleiben erhalten.
+
+Die Installation benötigt Schreibzugriff auf den Ordner der App. Wenn du noch eine ältere Version verwendest, beende sie und ersetze sie einmalig durch den aktuellen Download in „Programme“. Eine Deinstallation ist nicht nötig. macOS kann erneut nach Berechtigungen fragen.
 
 ## Selbst bauen
 
@@ -87,3 +91,14 @@ Das Suchfenster folgt dem Erscheinungsbild von macOS. Ab macOS 26 verwendet es L
 - `./script/build_and_run.sh --logs` startet die App und zeigt die Prozesslogs.
 
 Mit `./script/package.sh` erstellst du ein universelles ZIP für Apple Silicon und Intel. Der Build ist lokal signiert und nicht notarisiert.
+
+<details>
+<summary><strong>Signierte Updates veröffentlichen</strong></summary>
+
+1. Erhöhe die Versions- und Buildnummer in <code>Resources/Info.plist</code>. Führe <code>swift test</code> aus.
+2. Erzeuge auf dem Signier-Mac mit <code>./script/package.sh --signed</code> das ZIP, die Ed25519-Signatur und die Prüfsumme.
+3. Veröffentliche <code>Mac-Search.zip</code>, <code>Mac-Search.zip.sig</code> und <code>Mac-Search.zip.sha256</code> unverändert im selben stabilen GitHub-Release. Der Tag entspricht der Version mit vorangestelltem <code>v</code>.
+
+Der private Schlüssel bleibt im Schlüsselbund. Für einen eigenen Fork die Repository-Adressen in <code>UpdateRelease.swift</code> sowie den Schlüsselbund-Dienst in <code>script/sign-update.swift</code> ändern. Vor dem ersten Build mit <code>swift script/sign-update.swift --setup</code> einen Schlüssel erzeugen und die öffentliche Ausgabe in <code>Resources/UpdatePublicKey.txt</code> übernehmen. Bereits installierte Apps akzeptieren nur ihren bisherigen Prüfschlüssel. Die Update-Signatur ersetzt keine Apple-Notarisierung.
+
+</details>

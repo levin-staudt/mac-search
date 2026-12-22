@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
-    private let services = AppServices(name: "Mac Search", repository: "mac-search")
+    private let services = AppServices()
     private let preferences = Preferences()
     private let catalog = Catalog()
     private lazy var launcher = Launcher()
@@ -24,6 +24,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        services.updater.prepareForRestart = { [weak self] in
+            guard let self else { throw CocoaError(.userCancelled) }
+            guard !launcher.reviewingUninstall else { throw UpdateError.inUse }
+            preferences.cancelRecording()
+            preferences.hotKey.stop()
+        }
+        services.updater.resumeAfterFailure = { [weak self] in
+            guard let self else { return }
+            preferences.set(preferences.shortcut)
+        }
         setupMenus()
         launcher.onSettings = { [weak self] in self?.settings() }
         launcher.onRemoved = { [weak self] in self?.catalog.refresh(full: false) }
@@ -77,10 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         let settingsItem = menu.items.first { $0.action == #selector(settings) }
-        settingsItem?.title = services.updates.available == nil ? "Einstellungen …" : "Einstellungen · Update verfügbar …"
+        settingsItem?.title = services.updater.checks.available == nil ? "Einstellungen …" : "Einstellungen · Update verfügbar …"
     }
 
-    @objc private func show() { launcher.show() }
+    @objc private func show() { if !services.updater.restarting { launcher.show() } }
     @objc private func refresh() { catalog.refresh() }
     @objc private func settings() {
         launcher.hide()
@@ -96,12 +106,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func windowWillClose(_ notification: Notification) {
         preferences.cancelRecording()
+        services.updater.close()
         settingsWindow = nil
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        launcher.show()
+        show()
         return true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        services.updater.restarting ? .terminateCancel : .terminateNow
     }
 
     func applicationWillTerminate(_ notification: Notification) {

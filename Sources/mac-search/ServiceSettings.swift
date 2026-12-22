@@ -28,45 +28,41 @@ struct GeneralSection: View {
 
 struct UpdatesSection: View {
     let services: AppServices
-    @State private var checking = false
-    @State private var message: String?
+    private var updates: UpdateStore { services.updater }
 
     var body: some View {
-        @Bindable var checks = services.updates
+        @Bindable var checks = updates.checks
         Section {
             Toggle(isOn: $checks.automatic) {
                 Label("Täglich nach Updates suchen", systemImage: "arrow.triangle.2.circlepath")
             }
             .toggleStyle(.switch)
-            LabeledContent("Version \(checks.current)") {
-                if checking {
-                    ProgressView().controlSize(.small)
-                }
-                Button("Nach Updates suchen …") {
-                    checking = true
-                    message = nil
-                    Task {
-                        defer { checking = false }
-                        do {
-                            if try await checks.request().value == nil {
-                                message = "\(services.name) ist auf dem neuesten Stand."
-                            }
-                        } catch {
-                            message = "GitHub konnte nicht geprüft werden. Versuche es später erneut."
-                        }
-                    }
-                }
-                .disabled(checking)
+            LabeledContent("Version \(updates.current)") {
+                if updates.busy { ProgressView().controlSize(.small) }
+                Button("Nach Updates suchen …") { updates.check() }
+                    .disabled(updates.busy)
             }
-            if let update = checks.available {
-                Link("Version \(update.version) auf GitHub laden ↗", destination: update.page(repository: services.repository))
+            if let release = checks.available, !updates.busy {
+                VStack(alignment: .leading, spacing: 8) {
+                    Link("Änderungen in Version \(release.version) auf GitHub", destination: release.notes)
+                    Button("Installieren und neu starten") { updates.install() }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+            if case .failed(let reason) = updates.state {
+                Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Link("GitHub-Releases", destination: UpdateRelease.repository)
             }
         } header: {
             Text("Updates")
         } footer: {
             VStack(alignment: .leading, spacing: 3) {
-                if let message {
-                    Text(message)
+                switch updates.state {
+                case .downloading: Text("Update laden und Signatur prüfen …")
+                case .restarting: Text("\(services.name) wird neu gestartet …")
+                case .current where checks.available == nil:
+                    Text("\(services.name) ist auf dem neuesten Stand.")
+                default: EmptyView()
                 }
                 if let date = checks.lastSuccess {
                     Text("Zuletzt geprüft am \(date, format: .dateTime.day().month().hour().minute())")
@@ -75,6 +71,5 @@ struct UpdatesSection: View {
                 }
             }
         }
-        .onChange(of: checks.available?.tag) { message = nil }
     }
 }

@@ -112,6 +112,7 @@ final class Launcher: NSObject, NSTextFieldDelegate, NSWindowDelegate, NSTableVi
     private let scroll = NSScrollView()
     private let table = ResultsTable()
     private let actions = NSButton()
+    var reviewingUninstall: Bool { review != nil }
     private var review: UninstallReview?
     private var reviewHost: NSHostingView<UninstallView>?
     private var searchFrame = NSRect.zero
