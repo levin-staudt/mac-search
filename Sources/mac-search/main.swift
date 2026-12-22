@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         for item in menu.items where item.action != nil { item.target = self }
         menu.items.last?.target = NSApp
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "text.magnifyingglass", accessibilityDescription: "Mac Search")
+        statusItem.button?.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: "Mac Search")
         statusItem.button?.toolTip = "Mac Search"
         menu.delegate = self
         statusItem.menu = menu
