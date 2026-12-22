@@ -195,7 +195,8 @@ final class Launcher: NSObject, NSTextFieldDelegate, NSWindowDelegate, NSTableVi
         let gear = NSButton(image: NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Einstellungen")!,
                             target: self, action: #selector(settings))
         gear.frame = NSRect(x: width - 54, y: 16, width: 32, height: 32)
-        gear.bezelStyle = .accessoryBarAction
+        gear.bezelStyle = .circular
+        gear.symbolConfiguration = .init(pointSize: 17, weight: .regular)
         gear.showsBorderOnlyWhileMouseInside = true
         gear.contentTintColor = .secondaryLabelColor
         gear.toolTip = "Einstellungen (⌘,)"
