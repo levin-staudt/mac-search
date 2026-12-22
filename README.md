@@ -57,7 +57,7 @@ Die Funktion ist auf Drittanbieter-Apps in `/Applications` und `~/Applications` 
 
 ## Suche und lokale Daten
 
-Beim Start liest Mac Search `/Applications`, `~/Applications`, `/System/Applications` und `/System/Library/CoreServices/Applications` im Hintergrund ein. Bei relevanten Änderungen in den ersten beiden Ordnern aktualisiert Mac Search die App-Liste über FSEvents. Die Liste der System-Apps bleibt dabei im Arbeitsspeicher. Eine manuelle Aktualisierung über die Menüleiste liest alle vier Ordner neu ein.
+Beim Start liest Mac Search `/Applications`, `~/Applications`, `/System/Applications` und `/System/Library/CoreServices/Applications` im Hintergrund ein. Den Finder erfasst Mac Search direkt unter `/System/Library/CoreServices/Finder.app`. Bei relevanten Änderungen in den ersten beiden Ordnern aktualisiert Mac Search die App-Liste über FSEvents. Die Liste der System-Apps bleibt dabei im Arbeitsspeicher. Eine manuelle Aktualisierung über die Menüleiste liest den gesamten App-Katalog neu ein.
 
 Die Suche berücksichtigt den lokalisierten Namen, den Dateinamen, Anfangsbuchstaben und Buchstabenfolgen. Mac Search speichert das gewählte Kürzel und bis zu zwölf zuletzt darüber geöffnete App-Pfade lokal in UserDefaults. Suchbegriffe und Rechnungen werden nicht gespeichert. Die Suche und der Rechner funktionieren vollständig offline.
 

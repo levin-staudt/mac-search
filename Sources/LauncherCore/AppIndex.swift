@@ -70,7 +70,9 @@ public enum AppIndex {
 
     public static let systemDirectories = [
         URL(filePath: "/System/Applications"),
-        URL(filePath: "/System/Library/CoreServices/Applications")
+        URL(filePath: "/System/Library/CoreServices/Applications"),
+        // Index Finder directly to avoid listing background agents in CoreServices.
+        URL(filePath: "/System/Library/CoreServices/Finder.app")
     ]
 
     public static let directories = installationDirectories + systemDirectories
@@ -79,8 +81,26 @@ public enum AppIndex {
         let manager = FileManager.default
         var apps = [Application]()
         var seen = Set<URL>()
+        let keys: Set<URLResourceKey> = [.isHiddenKey, .isSymbolicLinkKey, .isDirectoryKey, .localizedNameKey, .contentModificationDateKey]
+
+        func addApplication(at url: URL, info: URLResourceValues) {
+            let resolved = url.resolvingSymlinksInPath()
+            guard seen.insert(resolved).inserted,
+                  let bundle = Bundle(url: url), bundle.executableURL != nil,
+                  ownID == nil || bundle.bundleIdentifier != ownID else { return }
+            let display = info.localizedName ?? manager.displayName(atPath: url.path)
+            let name = display.hasSuffix(".app") ? String(display.dropLast(4)) : display
+            apps.append(Application(name: name, url: url, identifier: bundle.bundleIdentifier,
+                                    resolved: resolved, modified: info.contentModificationDate))
+        }
+
         for root in roots {
-            let keys: Set<URLResourceKey> = [.isHiddenKey, .isSymbolicLinkKey, .isDirectoryKey, .localizedNameKey, .contentModificationDateKey]
+            if root.pathExtension.lowercased() == "app" {
+                if let info = try? root.resourceValues(forKeys: keys) {
+                    addApplication(at: root, info: info)
+                }
+                continue
+            }
             guard let files = manager.enumerator(at: root, includingPropertiesForKeys: Array(keys),
                                                 options: [.skipsPackageDescendants])
             else { continue }
@@ -93,14 +113,7 @@ public enum AppIndex {
                 }
                 guard url.pathExtension.lowercased() == "app" else { continue }
                 if info.isDirectory == true { files.skipDescendants() }
-                let resolved = url.resolvingSymlinksInPath()
-                guard seen.insert(resolved).inserted,
-                      let bundle = Bundle(url: url), bundle.executableURL != nil,
-                      ownID == nil || bundle.bundleIdentifier != ownID else { continue }
-                let display = info.localizedName ?? manager.displayName(atPath: url.path)
-                let name = display.hasSuffix(".app") ? String(display.dropLast(4)) : display
-                apps.append(Application(name: name, url: url, identifier: bundle.bundleIdentifier,
-                                        resolved: resolved, modified: info.contentModificationDate))
+                addApplication(at: url, info: info)
             }
         }
         return apps.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

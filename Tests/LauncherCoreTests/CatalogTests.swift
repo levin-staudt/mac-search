@@ -33,6 +33,16 @@ import Testing
     #expect(next.apps == AppIndex.scan())
 }
 
+@Test func finderIsSearchableAndProtected() throws {
+    let snapshot = CatalogSnapshot(excluding: "local.levin.mac-search")
+    let matches = AppIndex.search("finder", in: snapshot.apps)
+    let finder = try #require(matches.first)
+    #expect(finder.identifier == "com.apple.finder")
+    #expect(finder.iconPath == "/System/Library/CoreServices/Finder.app")
+    #expect(matches.filter { $0.identifier == "com.apple.finder" }.count == 1)
+    #expect(!UninstallPlan.isSupported(finder))
+}
+
 @Test func contiguousMatchOutranksEarlierFuzzyMatch() {
     let apps = ["aXbYc", "aXbYcabc", "A Big Cat", "abcde", "abc"].map {
         Application(name: $0, url: URL(filePath: "/Applications/\($0).app"))
