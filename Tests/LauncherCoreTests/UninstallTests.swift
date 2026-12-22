@@ -1,0 +1,136 @@
+import Foundation
+import Testing
+@testable import LauncherCore
+
+private struct Fixture {
+    let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
+    var apps: URL { base.appending(path: "Applications") }
+    var library: URL { base.appending(path: "Library") }
+    let id = "test.example.Sample"
+
+    func create(_ path: String, data: String = "test") throws -> URL {
+        let url = base.appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(data.utf8).write(to: url)
+        return url
+    }
+
+    func app(_ name: String = "Sample", identifier: String? = nil) throws -> Application {
+        let identifier = identifier ?? id
+        let path = "Applications/\(name).app"
+        _ = try create(path + "/Contents/MacOS/Sample")
+        let info = ["CFBundleIdentifier": identifier, "CFBundleExecutable": "Sample", "CFBundlePackageType": "APPL"]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: base.appending(path: path + "/Contents/Info.plist"))
+        return Application(name: name, url: base.appending(path: path), identifier: identifier)
+    }
+
+    func scan(_ application: Application) throws -> UninstallPlan {
+        try #require(UninstallPlan.scan(application, roots: [apps], library: library))
+    }
+
+    func cleanup() { try? FileManager.default.removeItem(at: base) }
+}
+
+@Test func uninstallMatchesOnlySpecificData() throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    let cache = try f.create("Library/Caches/\(f.id)/data").deletingLastPathComponent()
+    let prefs = try f.create("Library/Preferences/\(f.id).plist")
+    let hostPrefs = try f.create("Library/Preferences/ByHost/\(f.id).\(UUID().uuidString).plist")
+    let support = try f.create("Library/Application Support/Sample/private").deletingLastPathComponent()
+    _ = try f.create("Library/Preferences/\(f.id).other.plist")
+    _ = try f.create("Library/Caches/\(f.id)Pro/file")
+    _ = try f.create("Library/Group Containers/\(f.id)/shared")
+    _ = try f.create("Documents/Sample")
+    let plan = try f.scan(app)
+    #expect(Set(plan.items.filter(\.preselected).map(\.id)) == Set([app.url, cache, prefs, hostPrefs].map(\.path)))
+    #expect(plan.items.filter { !$0.preselected }.map(\.id) == [support.path])
+    #expect(plan.items.first { $0.id == cache.path }?.size() == 4)
+    var calls = [String]()
+    let report = plan.execute(selection: [prefs.path, app.url.path]) { calls.append($0.path) }
+    #expect(calls == [app.url.path, prefs.path])
+    #expect(report.errors.isEmpty)
+    #expect(plan.execute(selection: []) { _ in Issue.record("Empty selection") }.moved.isEmpty)
+    #expect(plan.execute(selection: [app.url.path, f.base.path]) { _ in Issue.record("Unknown path") }.moved.isEmpty)
+}
+
+@Test func failedAppMovePreservesData() throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    _ = try f.create("Library/Application Scripts/\(f.id)/action")
+    let plan = try f.scan(app)
+    var calls = [String]()
+    let report = plan.execute(selection: Set(plan.items.map(\.id))) { url in
+        calls.append(url.path)
+        throw CocoaError(.fileWriteNoPermission)
+    }
+    #expect(plan.items.count == 2)
+    #expect(calls == [app.url.path])
+    #expect(report.errors.count == 1)
+    #expect(report.moved.isEmpty)
+}
+
+@Test func duplicateInstallationProtectsSharedFiles() throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    _ = try f.create("Library/Containers/\(f.id)/database")
+    let plan = try f.scan(app)
+    #expect(plan.items.count == 2)
+    _ = try f.app("Second")
+    let refreshed = try f.scan(app)
+    #expect(refreshed.items.map(\.id) == [app.url.path])
+    let report = plan.execute(selection: Set(plan.items.map(\.id))) { _ in Issue.record("Stale plan") }
+    #expect(!report.errors.isEmpty)
+}
+
+@Test func symlinksAndReplacementsAreSkipped() throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    let outside = try f.create("Other/\(f.id)/secret")
+    let cache = try f.create("Library/Caches/\(f.id)/small").deletingLastPathComponent()
+    let fm = FileManager.default
+    try fm.createSymbolicLink(at: f.library.appending(path: "Logs"), withDestinationURL: f.base.appending(path: "Other"))
+    try fm.createSymbolicLink(at: cache.appending(path: "link"), withDestinationURL: outside)
+    let plan = try f.scan(app)
+    #expect(plan.items.count == 2)
+    #expect(plan.items.last?.size() == 4)
+    try fm.moveItem(at: cache, to: f.base.appending(path: "Old"))
+    _ = try f.create("Library/Caches/\(f.id)/different")
+    let report = plan.execute(selection: [cache.path]) { _ in Issue.record("Replaced folder") }
+    #expect(report.errors.count == 1)
+    try fm.moveItem(at: app.url, to: f.base.appending(path: "Original"))
+    try fm.createSymbolicLink(at: app.url, withDestinationURL: f.base.appending(path: "Original"))
+    #expect(UninstallPlan.scan(app, roots: [f.apps], library: f.library) == nil)
+    #expect(plan.execute(selection: [app.url.path]) { _ in Issue.record("Replaced app") }.moved.isEmpty)
+}
+
+@Test func systemAppsAndUnsafeIdentifiers() throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app(identifier: "../../Other")
+    #expect(!UninstallPlan.isSupported(app))
+    #expect(!UninstallPlan.isSupported(Application(name: "Finder", url: URL(filePath: "/System/Library/CoreServices/Finder.app"))))
+    _ = try f.create("Other/file")
+    let plan = try f.scan(app)
+    #expect(plan.items.map(\.id) == [app.url.path])
+    #expect(plan.note != nil)
+}
+
+@Test func extensionDataNeedsAnEmbeddedBundle() throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    let widget = try f.app("Widget", identifier: f.id + ".Widget")
+    let plugins = app.url.appending(path: "Contents/PlugIns")
+    try FileManager.default.createDirectory(at: plugins, withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: widget.url, to: plugins.appending(path: "Widget.appex"))
+    let cache = try f.create("Library/Caches/\(f.id).Widget/data").deletingLastPathComponent()
+    _ = try f.create("Library/Caches/\(f.id).Other/data")
+    let plan = try f.scan(app)
+    #expect(plan.items.map(\.id) == [app.url.path, cache.path])
+}

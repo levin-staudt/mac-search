@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="258" height="46" viewBox="0 0 258 46" role="img" aria-label="Mac Search laden">
+  <rect x="1" y="1" width="256" height="44" rx="22" fill="#0066cc"/>
+  <g stroke="white" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M33 14v12m-5-5 5 5 5-5M25 26v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+  </g>
+  <text x="54" y="28.4" fill="white" font-family="-apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">Mac Search laden</text>
+  <path d="M199 14v18" stroke="white" stroke-opacity=".45"/>
+  <text x="211" y="27.7" fill="white" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="500">ZIP</text>
+</svg>
