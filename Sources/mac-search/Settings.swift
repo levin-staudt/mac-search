@@ -98,7 +98,7 @@ struct SettingsView: View {
             } header: {
                 Text("Berechtigungen")
             } footer: {
-                Text("Erlaube Mac Search unter „Datenschutz & Sicherheit → App-Verwaltung“, andere Apps zu löschen. Fehlt der Eintrag, füge Mac Search mit + aus „Programme“ hinzu.")
+                Text("Für den direkten Zugriff kannst du Mac Search in der App-Verwaltung freigeben. Bei geschützten Installationen fragt macOS separat nach dem Zugriff auf den Finder unter „Automation“.")
             }
             UpdatesSection(services: services)
         }

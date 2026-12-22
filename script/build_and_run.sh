@@ -39,7 +39,7 @@ xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$contents/Resources" \
     --app-icon AppIcon --output-partial-info-plist "$PWD/.build/icon-$config.plist" \
     --platform macosx --minimum-deployment-target 14.0 --target-device mac \
     --output-format human-readable-text
-codesign --force --options runtime --sign "${CODE_SIGN_IDENTITY:--}" "$bundle"
+codesign --force --options runtime --entitlements Resources/MacSearch.entitlements --sign "${CODE_SIGN_IDENTITY:--}" "$bundle"
 codesign --verify --deep --strict --all-architectures "$bundle"
 case "$mode" in
     --debug) exec lldb -- "$binary" ;;

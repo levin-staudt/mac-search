@@ -150,3 +150,34 @@ private struct Fixture {
     #expect(report.appMoveFailed)
     #expect(report.moved.isEmpty)
 }
+
+@Test func finderCancellationAndDenialPreserveRelatedData() async throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    let prefs = try f.create("Library/Preferences/\(f.id).plist")
+    let plan = try f.scan(app)
+    #expect(!plan.prefersFinder)
+    for code in [-1743, -1744, -128, -1712] {
+        let report = await plan.execute(selection: [app.url.path, prefs.path]) { url in
+            #expect(url == app.url)
+            throw FinderTrash.failure(for: code)
+        }
+        #expect(report.appMoveFailed)
+        #expect(report.finderAccessDenied == (code == -1743 || code == -1744))
+        #expect(report.moved.isEmpty)
+    }
+}
+
+@Test func finderRetryRevalidatesTheSelectedBundle() async throws {
+    let f = Fixture()
+    defer { f.cleanup() }
+    let app = try f.app()
+    let plan = try f.scan(app)
+    try FileManager.default.moveItem(at: app.url, to: f.base.appending(path: "Old.app"))
+    let replacement = try f.app()
+    let report = await plan.moveToTrash(selection: [app.url.path], useFinder: true)
+    #expect(!report.errors.isEmpty)
+    #expect(report.moved.isEmpty)
+    #expect(FileManager.default.fileExists(atPath: replacement.url.path))
+}

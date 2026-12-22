@@ -38,6 +38,7 @@ public struct UninstallPlan: Sendable {
     fileprivate struct Identity: Equatable, Sendable {
         let volume: dev_t
         let inode: ino_t
+        let owner: uid_t
         let birthSeconds: Int
         let birthNanoseconds: Int
         let directory: Bool
@@ -50,6 +51,7 @@ public struct UninstallPlan: Sendable {
             guard type == S_IFREG || type == S_IFDIR else { return nil }
             volume = info.st_dev
             inode = info.st_ino
+            owner = info.st_uid
             birthSeconds = info.st_birthtimespec.tv_sec
             birthNanoseconds = info.st_birthtimespec.tv_nsec
             directory = type == S_IFDIR
@@ -61,6 +63,7 @@ public struct UninstallPlan: Sendable {
         public fileprivate(set) var moved = [URL]()
         public fileprivate(set) var errors = [String]()
         public fileprivate(set) var appMoveFailed = false
+        public fileprivate(set) var finderAccessDenied = false
     }
 
     public let app: Application
@@ -195,9 +198,19 @@ public struct UninstallPlan: Sendable {
         }
     }
 
-    public func moveToTrash(selection: Set<String>) async -> Report {
+    // Moving a directory to another parent can require write access to the
+    // directory itself, even when /Applications is writable.
+    public var prefersFinder: Bool {
+        appIdentity.owner != geteuid() || !FileManager.default.isDeletableFile(atPath: app.url.path)
+    }
+
+    public func moveToTrash(selection: Set<String>, useFinder: Bool = false) async -> Report {
         await execute(selection: selection) { url in
             if url.path == app.url.path {
+                if useFinder || prefersFinder {
+                    try FinderTrash.move(url)
+                    return
+                }
                 let moved = try await NSWorkspace.shared.recycle([url])
                 guard moved.keys.contains(where: { $0.path == url.path }) else {
                     throw CocoaError(.fileWriteUnknown)
@@ -233,6 +246,7 @@ public struct UninstallPlan: Sendable {
                 report.errors.append("\(path) – \(error.localizedDescription)")
                 if item.kind == .application {
                     report.appMoveFailed = true
+                    report.finderAccessDenied = error as? FinderTrash.Failure == .accessDenied
                     break
                 }
             }

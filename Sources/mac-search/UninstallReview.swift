@@ -14,6 +14,7 @@ final class UninstallReview: ObservableObject {
     @Published var measuring = false
     @Published var confirming = false
     @Published var moving = false
+    @Published var useFinder = false
     @Published var report: UninstallPlan.Report?
     @Published var problem: String?
     @Published var filter = "" { didSet { cursor = nil } }
@@ -64,6 +65,7 @@ final class UninstallReview: ObservableObject {
                 return
             }
             self.plan = plan
+            useFinder = plan.prefersFinder
             selection = Set(plan.items.filter(\.preselected).map(\.id))
             measuring = true
             for item in plan.items where !item.locked {
@@ -102,9 +104,10 @@ final class UninstallReview: ObservableObject {
         cancel()
         moving = true
         let selected = selection
+        let viaFinder = useFinder
         Task {
             let outcome = await Task.detached(priority: .userInitiated) {
-                await plan.moveToTrash(selection: selected)
+                await plan.moveToTrash(selection: selected, useFinder: viaFinder)
             }.value
             if outcome.moved.contains(where: { $0.path == app.url.path }) { didRemove(app.url) }
             report = outcome
@@ -310,6 +313,10 @@ struct UninstallView: View {
                      ? "Der ausgewählte Eintrag wird in den Papierkorb gelegt."
                      : "\(review.selection.count) ausgewählte Einträge werden in den Papierkorb gelegt.")
                     .foregroundStyle(.secondary)
+                if uninstall && review.useFinder {
+                    Text("Der Finder verschiebt die App. macOS kann um Zugriff auf den Finder und ein Administratorpasswort bitten.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
                 if review.items.contains(where: { $0.kind != .application && review.selection.contains($0.id) }) {
                     Text("Die Auswahl kann persönliche App-Daten enthalten.").font(.callout)
                 }
@@ -337,10 +344,22 @@ struct UninstallView: View {
                 Text("Du kannst die Einträge im Finder wiederherstellen.").foregroundStyle(.secondary)
             } else {
                 if report.appMoveFailed {
-                    Text("Bei fehlendem Zugriff aktiviere Mac Search unter „Datenschutz & Sicherheit → App-Verwaltung“. Die ausgewählten App-Daten bleiben erhalten.")
-                        .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    Text("Die ausgewählten App-Daten bleiben erhalten.").foregroundStyle(.secondary)
                     HStack {
-                        AppManagementButton()
+                        if report.finderAccessDenied {
+                            Button("Automation öffnen …") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation")!)
+                            }
+                        } else if !review.useFinder {
+                            Button("Über Finder versuchen …") {
+                                review.useFinder = true
+                                review.report = nil
+                                review.requestConfirmation()
+                            }
+                        }
+                        Button("Im Finder zeigen") {
+                            NSWorkspace.shared.activateFileViewerSelecting([review.app.url])
+                        }
                         Button("Zurück zur Auswahl") { review.report = nil }
                     }
                 }
